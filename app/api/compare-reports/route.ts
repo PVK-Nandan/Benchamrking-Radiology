@@ -13,7 +13,19 @@ const system = "You are a severe radiology AI benchmarking judge for hospital-re
 function comparisonPrompt(modelReport: string, referenceReport: string) {
   return `Compare the submitted model radiology report against the AI reference report.
 
-This is a STRICT hospital-readiness benchmark. Do not give high scores for reports that merely sound clinically polished. A report is only good if it describes the same exam, same anatomy/body region, same laterality when relevant, same normal/abnormal status, same primary disease/condition, and same clinically important findings.
+This is a STRICT hospital-readiness benchmark. Do not give high scores for reports that merely sound clinically polished. A report is only good if it communicates the same clinical meaning: same exam, same anatomy/body region, same laterality when relevant, same normal/abnormal status, same primary disease/condition, and same clinically important findings.
+
+Global semantic matching rules:
+- All scoring, pass/fail decisions, strict_mismatch booleans, disease_prediction status, key_differences, missing_findings, unsupported_claims, and section_diff must be based on clinical semantic meaning, not exact word overlap.
+- Equivalent lay terms, radiology terms, synonyms, abbreviations, paraphrases, and more-specific or less-specific wording should count as matches when they communicate the same clinically relevant idea.
+- Do not require the same words, phrase order, grammar, report style, or section wording. Penalize only differences that change clinical meaning, safety, diagnosis, anatomy, laterality, severity, acuity, modality, or management.
+- Do not penalize a report for using a precise radiology phrase instead of a simple phrase. Examples include, but are not limited to: "fracture in wrist", "wrist fracture", "distal radius fracture", "distal radial cortical disruption", and "cortical break of the distal radius" when laterality and context are aligned.
+- A broader region and a precise sub-region can match if clinically consistent. Examples include, but are not limited to: wrist with distal radius, shoulder with proximal humerus/glenohumeral joint, chest with lungs/pleura, abdomen with bowel/liver/kidney, when the reported finding is the same.
+- Match disease concepts across wording. Examples include, but are not limited to: "broken bone" = "fracture"; "fluid around the lung" = "pleural effusion"; "collapsed lung" = "pneumothorax"; "heart enlargement" = "cardiomegaly"; "infection in lung" = "pneumonia/consolidation" when context supports it.
+- Mark same_primary_diagnosis true when the diagnosis is semantically equivalent, even if one report is more technical, more concise, more detailed, or uses a different clinical synonym.
+- Mark a finding as missing only if the submitted report fails to communicate the same clinical idea at any specificity level.
+- Mark unsupported/hallucinated only when the submitted report adds a clinically different finding, not merely when it uses a different synonym, wording style, or level of detail.
+- Still penalize true clinical mismatches. Example: distal radius fracture is not the same as scaphoid fracture unless both injuries are present; sprain/soft tissue swelling alone is not the same as fracture; left and right are not interchangeable.
 
 Judge:
 - same exam type/modality/view when stated
@@ -162,8 +174,8 @@ function normalizeComparison(result: ReportComparison): ReportComparison {
 export async function POST(request: Request) {
   try {
     const form = await request.formData();
-    const provider = (form.get("provider")?.toString() || process.env.DEFAULT_JUDGE_PROVIDER || "openai") as Provider;
-    const model = form.get("model")?.toString() || undefined;
+    const provider: Provider = "openai";
+    const model = process.env.OPENAI_JUDGE_MODEL || "gpt-4.1-mini";
     const reportModel = form.get("reportModel")?.toString() || undefined;
     const apiKey = form.get("apiKey")?.toString() || undefined;
     const referenceReport = form.get("referenceReport")?.toString() || "";

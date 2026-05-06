@@ -22,7 +22,7 @@ import { ReportComparison } from "@/lib/types";
 import type { StoredReportTest } from "@/lib/types";
 
 type Tab = "report" | "results" | "history" | "instructions";
-type Provider = "openai" | "gemini";
+type Provider = "openai";
 
 function metricColor(score: number) {
   if (score >= 85) return "good";
@@ -63,9 +63,8 @@ function ScorePill({ score, label }: { score: number; label: string }) {
 
 export default function Home() {
   const [tab, setTab] = useState<Tab>("report");
-  const [provider, setProvider] = useState<Provider>("openai");
+  const provider: Provider = "openai";
   const [reportModel, setReportModel] = useState("gpt-4.1-mini");
-  const [judgeModel, setJudgeModel] = useState("gpt-4.1-mini");
   const [apiKey, setApiKey] = useState("");
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState("");
@@ -86,16 +85,6 @@ export default function Home() {
     setImagePreview(url);
     return () => URL.revokeObjectURL(url);
   }, [imageFile]);
-
-  useEffect(() => {
-    if (provider === "gemini") {
-      setReportModel((value) => (value.startsWith("gpt-") ? "gemini-1.5-flash" : value));
-      setJudgeModel((value) => (value.startsWith("gpt-") ? "gemini-1.5-flash" : value));
-    } else {
-      setReportModel((value) => (value.startsWith("gemini-") ? "gpt-4.1-mini" : value));
-      setJudgeModel((value) => (value.startsWith("gemini-") ? "gpt-4.1-mini" : value));
-    }
-  }, [provider]);
 
   const latestOverall = useMemo(() => comparison?.overall_score ?? null, [comparison]);
 
@@ -142,7 +131,6 @@ export default function Home() {
     log("Running report-to-report judge.");
     const form = new FormData();
     form.append("provider", provider);
-    form.append("model", judgeModel);
     form.append("referenceReport", referenceReport);
     form.append("modelReport", modelReport);
     if (apiKey.trim()) form.append("apiKey", apiKey.trim());
@@ -213,25 +201,14 @@ export default function Home() {
       <section className="hero-band">
         <div>
           <h1>Radiology report-to-report comparison</h1>
-          <p>Upload the scan image, generate an AI reference report, upload the tested model's report, then score diagnostic match, semantic meaning, safety, hallucinations, and completeness.</p>
+          <p>Upload the scan image, generate an AI reference report, upload the tested model's report, then score diagnostic match, semantic clinical meaning, safety, hallucinations, and completeness.</p>
         </div>
         <div className="settings-panel">
           <div className="mini-title"><Settings size={16} /> Judge Settings</div>
           <div className="settings-grid">
             <label>
-              Provider
-              <select value={provider} onChange={(event) => setProvider(event.target.value as Provider)}>
-                <option value="openai">OpenAI</option>
-                <option value="gemini">Gemini</option>
-              </select>
-            </label>
-            <label>
               Report model
               <input value={reportModel} onChange={(event) => setReportModel(event.target.value)} />
-            </label>
-            <label>
-              Judge model
-              <input value={judgeModel} onChange={(event) => setJudgeModel(event.target.value)} />
             </label>
             <label>
               Optional API key
@@ -421,6 +398,7 @@ function Instructions() {
         <SectionTitle icon={<BookOpen />} title="How To Use" caption="Report-to-report benchmarking for radiology model outputs." />
         <h3>Workflow</h3>
         <p>Upload the same scan image used by the tested model. Generate an AI reference report, then upload or paste the model's generated report. Click Compare & Score Reports.</p>
+        <p>The judge compares clinical meaning across the full report, not exact words. Simple language, radiology terminology, abbreviations, synonyms, and different levels of detail can match when they describe the same clinical finding.</p>
         <h3>What Gets Scored</h3>
         <div className="metric-list">
           {["Findings Match", "Impression Accuracy", "Recommendation Alignment", "Safety Score", "Completeness", "Clinical Language", "Hallucination Control", "Negative Marking"].map((item) => (
@@ -432,7 +410,7 @@ function Instructions() {
           <p>This is a benchmarking tool only. AI reports must be reviewed and validated by a qualified radiologist before clinical use.</p>
         </div>
         <h3>API Keys</h3>
-        <p>Create `.env.local` in the project root and add `OPENAI_API_KEY` or `GEMINI_API_KEY`. You can also paste a temporary key in the settings panel for local testing.</p>
+        <p>Create `.env.local` in the project root and add `OPENAI_API_KEY`. You can also paste a temporary key in the settings panel for local testing.</p>
       </div>
     </section>
   );

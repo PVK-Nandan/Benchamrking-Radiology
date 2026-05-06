@@ -1,4 +1,4 @@
-export type Provider = "openai" | "gemini";
+export type Provider = "openai";
 
 export type ReportComparison = {
   overall_score: number;

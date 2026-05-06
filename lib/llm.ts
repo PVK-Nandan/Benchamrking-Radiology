@@ -20,29 +20,27 @@ type VisionOptions = {
   temperature?: number;
 };
 
-function keyFor(provider: Provider, apiKey?: string) {
-  const key = apiKey || (provider === "openai" ? process.env.OPENAI_API_KEY : process.env.GEMINI_API_KEY);
+function keyFor(apiKey?: string) {
+  const key = apiKey || process.env.OPENAI_API_KEY;
   if (!key) {
-    throw new Error(`Missing ${provider} API key. Add it in settings or set the matching Vercel environment variable.`);
+    throw new Error(`Missing OpenAI API key. Add it in settings or set OPENAI_API_KEY.`);
   }
   return key;
 }
 
 export async function generateText(options: TextOptions): Promise<string> {
-  if (options.provider === "openai") return openAiText(options);
-  return geminiText(options);
+  return openAiText(options);
 }
 
 export async function generateVisionText(options: VisionOptions): Promise<string> {
-  if (options.provider === "openai") return openAiVision(options);
-  return geminiVision(options);
+  return openAiVision(options);
 }
 
 async function openAiText(options: TextOptions) {
   const response = await fetch("https://api.openai.com/v1/responses", {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${keyFor("openai", options.apiKey)}`,
+      Authorization: `Bearer ${keyFor(options.apiKey)}`,
       "Content-Type": "application/json"
     },
     body: JSON.stringify({
@@ -64,7 +62,7 @@ async function openAiVision(options: VisionOptions) {
   const response = await fetch("https://api.openai.com/v1/responses", {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${keyFor("openai", options.apiKey)}`,
+      Authorization: `Bearer ${keyFor(options.apiKey)}`,
       "Content-Type": "application/json"
     },
     body: JSON.stringify({
@@ -86,46 +84,3 @@ async function openAiVision(options: VisionOptions) {
   return json.output_text || json.output?.flatMap((item: any) => item.content || []).map((part: any) => part.text).join("\n") || "";
 }
 
-async function geminiText(options: TextOptions) {
-  const model = options.model || "gemini-1.5-flash";
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${keyFor("gemini", options.apiKey)}`;
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      generationConfig: {
-        temperature: options.temperature ?? 0.1,
-        ...(options.responseJson ? { responseMimeType: "application/json" } : {})
-      },
-      systemInstruction: options.system ? { parts: [{ text: options.system }] } : undefined,
-      contents: [{ role: "user", parts: [{ text: options.prompt }] }]
-    })
-  });
-  const json = await response.json();
-  if (!response.ok) throw new Error(json.error?.message || "Gemini request failed.");
-  return json.candidates?.[0]?.content?.parts?.map((part: any) => part.text || "").join("\n") || "";
-}
-
-async function geminiVision(options: VisionOptions) {
-  const model = options.model || "gemini-1.5-flash";
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${keyFor("gemini", options.apiKey)}`;
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      generationConfig: { temperature: options.temperature ?? 0.1 },
-      contents: [
-        {
-          role: "user",
-          parts: [
-            { text: options.prompt },
-            { inlineData: { mimeType: options.mimeType, data: options.base64 } }
-          ]
-        }
-      ]
-    })
-  });
-  const json = await response.json();
-  if (!response.ok) throw new Error(json.error?.message || "Gemini vision request failed.");
-  return json.candidates?.[0]?.content?.parts?.map((part: any) => part.text || "").join("\n") || "";
-}
